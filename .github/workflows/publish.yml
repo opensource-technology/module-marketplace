@@ -1,0 +1,55 @@
+# Signs the list and publishes it: after a merge to main, and every week so it never reaches its 30 days (D38).
+# The job waits for a reviewer of the environment "signing" before it can read the working key.
+name: publish
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 1 * * 1" # Monday 08:00 in Thailand
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: signing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - run: python3 build.py --out dist
+      - name: sign and verify with both root keys
+        env:
+          MARKETPLACE_KEY: ${{ secrets.MARKETPLACE_KEY }}
+          HOS_KEY_PASSPHRASE: ${{ secrets.MARKETPLACE_KEY_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/working.key"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s' "$MARKETPLACE_KEY" > "$key"
+          java -jar tools/hos-key.jar sign-marketplace --key "$key" --list dist/marketplace.json
+          signatures=()
+          while IFS= read -r f; do signatures+=(--module "$f"); done < <(find dist/files -name '*.jar.sig')
+          java -jar tools/hos-key.jar verify --root roots/root-primary.pub.json --root roots/root-backup.pub.json \
+            --list dist/marketplace.json "${signatures[@]}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

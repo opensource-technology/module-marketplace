@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "hospital-os",
+  "name": {
+    "th": "แหล่งโมดูลทางการของ Hospital-OS",
+    "en": "Hospital-OS official modules"
+  },
+  "url": "https://modules.hospital-os.com/marketplace.json",
+  "signingKeys": [],
+  "revokedKeys": [],
+  "publishers": [],
+  "modules": []
+}

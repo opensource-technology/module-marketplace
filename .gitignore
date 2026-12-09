@@ -1,0 +1,4 @@
+dist/
+dist2/
+__pycache__/
+*.key
